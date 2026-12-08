@@ -96,6 +96,32 @@ Useful CLI args:
 - `--fov-scale <FACTOR>` &mdash; FOV scale applied by the interpreter
   (default `1.0`).
 
+## Tests
+
+```sh
+cargo test
+```
+
+`tests/seq_files.rs` parses and interprets every `.seq` file below
+`tests/seqs/` and `assets/`, one test per file. To test a new sequence, drop
+the file anywhere below `tests/seqs/`. See [tests/seqs/README.md](tests/seqs/README.md)
+for where the bundled sequences come from and how to generate the pypulseq
+examples for a new pypulseq version.
+
+## Releasing
+
+GitHub Actions runs fmt, clippy and the tests on every pull request and push.
+A push to `master` releases automatically if the version in `Cargo.toml` has
+no git tag yet. To release:
+
+1. Bump `version` in `Cargo.toml`.
+2. Add a `### <version>` entry to the changelog below (it becomes the
+   GitHub release notes).
+3. Merge / push to `master`.
+
+CI then publishes to crates.io, creates the tag `<version>` and a GitHub
+release.
+
 ## Changelog
 
 ### 0.4.0
