@@ -2,6 +2,13 @@
 name = "pulseq-rs"
 version = "0.3.2"
 edition = "2024"
+description = "Parser for Pulseq MRI sequence (.seq) files"
+license = "MIT"
+repository = "https://github.com/pulseq-frame/pulseq-rs"
+readme = "README.md"
+keywords = ["pulseq", "mri", "sequence", "parser"]
+categories = ["parser-implementations", "science"]
+include = ["src/**/*", "README.md", "LICENSE", "Cargo.toml"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
