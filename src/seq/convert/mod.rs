@@ -66,9 +66,14 @@ pub fn from_raw(mut sections: Vec<raw::Section>) -> Result<Sequence, ConversionE
             Some((mag_id, phase_id)) => Some(shapes.get_complex(mag_id, phase_id, 0)?),
             None => None,
         };
-        let center = rf
-            .center
-            .unwrap_or_else(|| rf.delay + defs.time_raster.rf * shape.calc_center() as f64);
+        // SPEC NOTE: `center` is relative to the start of the RF shape, i.e.
+        // it does *not* include `delay` (same as in 1.5 files). The fallback
+        // uses the actual sample time (not the index), which accounts for
+        // the half-tick offset of default shapes and for custom time shapes.
+        let center = rf.center.unwrap_or_else(|| {
+            let idx = shape.calc_center();
+            defs.time_raster.rf * shape.time.get(idx).copied().unwrap_or(0.0)
+        });
 
         Ok((
             rf.id,

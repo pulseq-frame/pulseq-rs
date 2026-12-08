@@ -245,7 +245,9 @@ where
 impl Shape<Complex64> {
     /// Used to compute rf centers in pre 1.5 sequences.
     /// This is a very rough approximation - it assumes the center is the point with the highest amplitude.
-    /// Returns the index into the shape that is closest to the center of the pulse (need to multiply with rf raster).
+    /// Returns the index into the shape that is closest to the center of the pulse.
+    /// Use `self.time[index]` (in raster ticks, multiply with rf raster) to get
+    /// the center time relative to the start of the shape.
     pub fn calc_center(&self) -> usize {
         self.amp
             .iter()
