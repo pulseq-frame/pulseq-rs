@@ -98,6 +98,11 @@ Useful CLI args:
 
 ## Changelog
 
+### 0.3.2
+
+- Fix: the RF center computed for pre-1.5 files no longer includes the RF delay. As in 1.5 files, it is relative to the start of the RF shape
+- Fix: the computed RF center now uses the sample time instead of the sample index (was half a raster step too early for default shapes, and wrong for custom time shapes)
+
 ### 0.3.1
 
 - Fix: the phase of the official `rf_shims` extension is already given in rad and is no longer multiplied by 2π
