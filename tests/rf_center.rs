@@ -8,7 +8,7 @@
 //! RF center computation for pre-1.5 files, where the center is not stored
 //! in the file. Per the 1.5 spec, `center` is relative to the start of the RF
 //! shape and does not include `delay`.
-use pulseq_rs::seq::Sequence;
+use pulseq::seq::Sequence;
 
 /// Minimal 1.4 sequence: one block with a single RF pulse with a 100 us
 /// delay. Shape 1 (magnitude) peaks at index 2, shape 2 is the phase.

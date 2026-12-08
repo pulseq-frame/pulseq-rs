@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use maud::{Markup, PreEscaped, html};
-use pulseq_rs::raw::{BlockDuration, Section, Shape, Signature, Version};
+use pulseq::raw::{BlockDuration, Section, Shape, Signature, Version};
 
 use crate::viewer::{empty_section, json_floats, page};
 

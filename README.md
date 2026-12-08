@@ -31,7 +31,7 @@ the scanner). `raw` is exposed mainly for the file viewer.
 
 ```rust
 use std::collections::HashMap;
-use pulseq_rs::{seq, int};
+use pulseq::{seq, int};
 
 let seq = seq::Sequence::from_file("example.seq")?;
 
@@ -54,7 +54,7 @@ for block in &int_seq.blocks {
         );
     }
 }
-# Ok::<(), pulseq_rs::Error>(())
+# Ok::<(), pulseq::Error>(())
 ```
 
 The standalone `pulseq-rs` binary (built with `--features viewer`) wraps these
@@ -97,6 +97,11 @@ Useful CLI args:
   (default `1.0`).
 
 ## Changelog
+
+### 0.4.0
+
+- **Breaking:** the crate is renamed from `pulseq-rs` to `pulseq` (import path `pulseq::` instead of `pulseq_rs::`). The CLI binary is still called `pulseq-rs`
+- Published on crates.io
 
 ### 0.3.2
 

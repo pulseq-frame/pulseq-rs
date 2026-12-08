@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use clap::Parser;
-use pulseq_rs::seq::Sequence;
+use pulseq::seq::Sequence;
 
 mod viewer;
 
@@ -58,7 +58,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let source =
         fs::read_to_string(&cli.input).context(format!("reading {}", cli.input.display()))?;
-    let sections = pulseq_rs::raw::parse_file(&source).context("parsing input")?;
+    let sections = pulseq::raw::parse_file(&source).context("parsing input")?;
 
     if !cli.no_raw {
         let html = viewer::raw::render(&cli.input, &sections);
@@ -83,13 +83,13 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn run_interp_viewer(cli: &Cli, seq: &Sequence) -> anyhow::Result<()> {
-    let fov = pulseq_rs::int::Transform {
+    let fov = pulseq::int::Transform {
         scale: cli.fov_scale,
         ..Default::default()
     };
     let soft_delays = parse_soft_delays(&cli.soft_delay)?;
 
-    match pulseq_rs::int::Sequence::from_seq(seq, fov, cli.larmor, soft_delays) {
+    match pulseq::int::Sequence::from_seq(seq, fov, cli.larmor, soft_delays) {
         Ok((int_seq, warnings)) => {
             for w in warnings {
                 eprintln!("warning: {w}");

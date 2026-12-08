@@ -1,6 +1,6 @@
 [package]
-name = "pulseq-rs"
-version = "0.3.2"
+name = "pulseq"
+version = "0.4.0"
 edition = "2024"
 description = "Parser for Pulseq MRI sequence (.seq) files"
 license = "MIT"
@@ -35,4 +35,5 @@ indexing_slicing        = "warn"
 
 [[bin]]
 name = "pulseq-rs"
+path = "src/main.rs"
 required-features = ["viewer"]

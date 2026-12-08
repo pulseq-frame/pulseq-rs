@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use maud::{Markup, PreEscaped, html};
 use num_complex::Complex64;
-use pulseq_rs::seq::{Adc, Block, Extension, Gradient, Rf, Sequence, Shape};
+use pulseq::seq::{Adc, Block, Extension, Gradient, Rf, Sequence, Shape};
 
 use crate::viewer::{fmt_seconds, json_floats, page};
 

@@ -5,7 +5,7 @@
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects
 )]
-use pulseq_rs::seq::Sequence;
+use pulseq::seq::Sequence;
 
 #[test]
 fn epi() {
