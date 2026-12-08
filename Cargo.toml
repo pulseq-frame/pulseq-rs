@@ -37,3 +37,11 @@ indexing_slicing        = "warn"
 name = "pulseq-rs"
 path = "src/main.rs"
 required-features = ["viewer"]
+
+[dev-dependencies]
+libtest-mimic = "0.8.2"
+
+# Parses every .seq file in tests/seqs and assets, one test per file.
+[[test]]
+name = "seq_files"
+harness = false
