@@ -29,8 +29,13 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 
 fn check(path: &Path) -> Result<(), Failed> {
     let seq = Sequence::from_file(path).map_err(|err| format!("seq: {err}"))?;
-    int::Sequence::from_seq(&seq, int::Transform::default(), 42_577_468.8, HashMap::new())
-        .map_err(|err| format!("int: {err}"))?;
+    int::Sequence::from_seq(
+        &seq,
+        int::Transform::default(),
+        42_577_468.8,
+        HashMap::new(),
+    )
+    .map_err(|err| format!("int: {err}"))?;
     Ok(())
 }
 
@@ -46,7 +51,11 @@ fn main() {
     let trials = files
         .into_iter()
         .map(|path| {
-            let name = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+            let name = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .display()
+                .to_string();
             Trial::test(name, move || check(&path))
         })
         .collect();
