@@ -40,9 +40,8 @@ pub enum InterpreterError {
         value: i32,
     },
     #[error(
-        "Fov transform's 3x3 part must be a uniformly-scaled rotation — \
-         orthogonal columns with equal, non-zero norms. Non-uniform scale, \
-         shear, and degenerate matrices aren't yet supported."
+        "Invalid FOV transform: the scale must be positive, the rotation a \
+         unit quaternion and all values finite"
     )]
     NonUnitaryFov,
 }

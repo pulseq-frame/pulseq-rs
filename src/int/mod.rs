@@ -17,7 +17,8 @@ pub struct Sequence {
 
 impl Sequence {
     /// Parameters:
-    /// - `fov`: 3x4 affine transform applied to the sequence, must be unitary.
+    /// - `fov`: scale, rotation and position of the FOV. The scale must be
+    ///   positive and the rotation a unit quaternion.
     /// - `larmor`: Larmor frequency `[Hz]` - used for relative freq/phase.
     /// - `soft_delays`: values for soft delays, keyed by their hint string.
     pub fn from_seq(
@@ -204,7 +205,7 @@ where
         if time >= self.time[last] {
             return self.amp[last];
         }
-        let idx = self.time.iter().position(|&t| t >= time).unwrap_or(last);
+        let idx = self.time.partition_point(|&t| t < time);
         let t0 = self.time[idx - 1];
         let t1 = self.time[idx];
         let frac = (time - t0) / (t1 - t0);

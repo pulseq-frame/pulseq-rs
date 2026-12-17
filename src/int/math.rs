@@ -86,11 +86,8 @@ impl Transform {
         ]
     }
 
-    /// Returns `true` iff the 3x3 part is a uniformly-scaled rotation /
-    /// reflection — orthogonal columns with all three column norms equal.
-    /// The common scale `s = ||c_i||` may be any positive finite value.
-    /// Pure rotation (`s == 1`) passes; non-uniform scale, shear,
-    /// non-orthogonal columns, and a zero-scale degenerate matrix all fail.
+    /// Returns `true` if the scale is positive, the rotation is a unit
+    /// quaternion and all values are finite.
     #[allow(clippy::indexing_slicing)]
     pub fn validate(&self) -> bool {
         0.0 < self.scale
