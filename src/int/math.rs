@@ -1,6 +1,6 @@
 use std::ops::Mul;
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Quaternion(pub [f64; 4]);
 
 impl Default for Quaternion {
@@ -39,7 +39,7 @@ impl Quaternion {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform {
     pub scale: f64,
     pub rotation: Quaternion,

@@ -8,6 +8,7 @@ mod math;
 
 pub use math::{Quaternion, Transform};
 
+#[derive(Debug, Clone)]
 pub struct Sequence {
     pub name: Option<String>,
     /// Per-axis FOV `[m]` - based on [1, 1, 1] if .seq file did not define FOV
@@ -37,6 +38,7 @@ impl Sequence {
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct Block {
     /// `[s]`
     pub duration: f64,
@@ -51,7 +53,7 @@ pub struct Block {
     pub labels: BlockLabels,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct BlockLabels {
     /// Repetition gating from the `ONCE` label.
     pub once: Once,
@@ -62,7 +64,7 @@ pub struct BlockLabels {
 }
 
 /// tells if block should be measured only in the first or last repetition
-#[derive(Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Once {
     #[default]
     Always = 0,
@@ -70,6 +72,7 @@ pub enum Once {
     Last = 2,
 }
 
+#[derive(Debug, Clone)]
 pub struct Trigger {
     pub typ: u32,
     pub channel: u32,
@@ -79,6 +82,7 @@ pub struct Trigger {
     pub duration: f64,
 }
 
+#[derive(Debug, Clone)]
 pub struct Rf {
     /// `[Hz]`
     pub amp: f64,
@@ -102,6 +106,7 @@ pub struct Rf {
 }
 
 /// Remove type distinction - Trap gradients are converted to Free with time shape
+#[derive(Debug, Clone)]
 pub struct Gradient {
     /// `[Hz/m]` - already FOV-scaled and rotated.
     pub amp: f64,
@@ -110,6 +115,7 @@ pub struct Gradient {
     pub shape: Arc<Shape<f64>>,
 }
 
+#[derive(Debug, Clone)]
 pub struct Adc {
     pub num: u32,
     /// `[s]`
@@ -128,7 +134,7 @@ pub struct Adc {
 
 /// Per-ADC label state. Counters reflect the running value at this ADC,
 /// boolean flags are sticky until cleared by another `LABELSET`.
-#[derive(Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Labels {
     pub slc: i32,
     pub seg: i32,
@@ -157,6 +163,7 @@ pub struct Labels {
 /// Invariants: same as `seq::Shape`. `duration` is the total active extent in
 /// seconds and may be larger than `*time.last()` (e.g. for shapes with samples
 /// at centers `[0.5, 1.5, …, N-0.5] * raster`, duration is `N * raster`).
+#[derive(Debug, Clone)]
 pub struct Shape<T> {
     /// Absolute times in seconds for each sample.
     pub time: Vec<f64>,

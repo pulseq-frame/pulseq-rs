@@ -21,5 +21,7 @@ pub mod seq;
 /// 7. unifying shims stored directly in the RF
 pub mod int;
 
-mod error;
+/// All errors that can occur while parsing, converting and interpreting a
+/// sequence, and the warnings of the interpreter.
+pub mod error;
 pub use error::Error;
