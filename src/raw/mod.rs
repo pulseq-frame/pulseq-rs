@@ -141,7 +141,7 @@ pub struct Rf {
     pub rf_use: RfUse,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RfUse {
     Excitation,
     Refocusing,

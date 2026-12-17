@@ -11,7 +11,7 @@ pub struct SoftDelayHintConflict {
     pub hint_b: String,
 }
 
-#[derive(Error, Debug)]
+#[derive(Error, Debug, Clone, PartialEq)]
 pub enum InterpreterError {
     #[error(
         "Block #{block_id}: RF has both an `rf_shims` extension and a pTx \
@@ -40,14 +40,13 @@ pub enum InterpreterError {
         value: i32,
     },
     #[error(
-        "Fov transform's 3x3 part must be a uniformly-scaled rotation — \
-         orthogonal columns with equal, non-zero norms. Non-uniform scale, \
-         shear, and degenerate matrices aren't yet supported."
+        "Invalid FOV transform: the scale must be positive, the rotation a \
+         unit quaternion and all values finite"
     )]
     NonUnitaryFov,
 }
 
-#[derive(Error, Debug)]
+#[derive(Error, Debug, Clone, PartialEq)]
 pub enum InterpreterWarning {
     #[error(
         "Block #{block_id}: RF shim has {got} channel(s), but earlier RFs in \

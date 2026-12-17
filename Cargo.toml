@@ -1,6 +1,6 @@
 [package]
 name = "pulseq"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "Parser for Pulseq MRI sequence (.seq) files"
 license = "MIT"
