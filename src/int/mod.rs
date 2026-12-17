@@ -1,6 +1,7 @@
 use crate::error::{InterpreterError, InterpreterWarning};
 use num_complex::Complex64;
 use std::collections::HashMap;
+use std::f64::consts::TAU;
 use std::sync::Arc;
 
 mod convert;
@@ -41,6 +42,15 @@ impl Sequence {
         let mut warnings = Vec::new();
         let seq = convert::convert(seq, fov, larmor, soft_delays, &mut warnings)?;
         Ok((seq, warnings))
+    }
+
+    /// Start time `[s]` of every block since the start of the sequence.
+    pub fn block_starts(&self) -> impl Iterator<Item = f64> {
+        self.blocks.iter().scan(0.0, |time, block| {
+            let start = *time;
+            *time += block.duration;
+            Some(start)
+        })
     }
 }
 
@@ -127,7 +137,7 @@ pub struct Gradient {
 
 impl Gradient {
     /// `[Hz/m]` at `time` since the start of the block, 0 outside of the shape.
-    fn value_at(&self, time: f64) -> f64 {
+    pub fn value_at(&self, time: f64) -> f64 {
         let local = time - self.delay;
         if local < -TIME_EPS || local > self.shape.duration + TIME_EPS {
             0.0
@@ -137,7 +147,7 @@ impl Gradient {
     }
 
     /// `[1/m]` integral from `t0` to `t1`, both since the start of the block.
-    fn moment(&self, t0: f64, t1: f64) -> f64 {
+    pub fn moment(&self, t0: f64, t1: f64) -> f64 {
         self.amp * self.shape.integral(t0 - self.delay, t1 - self.delay)
     }
 }
@@ -162,6 +172,26 @@ pub struct Adc {
     pub phase_shape: Option<Arc<Shape<f64>>>,
     /// Snapshot of the label state at the time this ADC fires.
     pub labels: Labels,
+}
+
+impl Adc {
+    /// Time `[s]` of every sample since the start of the block. Samples are in
+    /// the center of their dwell time.
+    pub fn sample_times(&self) -> impl Iterator<Item = f64> {
+        (0..self.num).map(|n| self.delay + (n as f64 + 0.5) * self.dwell)
+    }
+
+    /// Phase `[rad]` of the receiver at every sample, combined from `phase`,
+    /// `freq` and `phase_shape`. Subtract it from the phase of the signal to
+    /// demodulate it.
+    pub fn sample_phases(&self) -> impl Iterator<Item = f64> {
+        self.sample_times().map(|time| {
+            let local = time - self.delay;
+            let shape = self.phase_shape.as_ref();
+            let modulation = shape.map_or(0.0, |shape| shape.interpolate(local));
+            self.phase + TAU * self.freq * local + modulation
+        })
+    }
 }
 
 /// Per-ADC label state. Counters reflect the running value at this ADC,
@@ -254,7 +284,7 @@ where
     /// Exact integral of the linearly interpolated shape from `t0` to `t1`.
     /// The shape is zero outside of `0..duration`.
     #[allow(clippy::indexing_slicing)]
-    fn integral(&self, t0: f64, t1: f64) -> T
+    pub fn integral(&self, t0: f64, t1: f64) -> T
     where
         T: std::iter::Sum,
     {
@@ -277,5 +307,89 @@ where
                 area
             })
             .sum()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn assert_close(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-12, "{a} != {b}");
+    }
+
+    /// Rises from 0 to 1 until t = 1, constant until t = 3
+    fn ramp() -> Shape<f64> {
+        Shape::new(vec![0.0, 1.0, 2.0], vec![0.0, 1.0, 1.0], 3.0).unwrap()
+    }
+
+    #[test]
+    fn shape_integral() {
+        assert_close(ramp().integral(0.0, 3.0), 2.5);
+        assert_close(ramp().integral(0.5, 1.5), 0.375 + 0.5);
+        // Between two samples
+        assert_close(ramp().integral(0.2, 0.4), 0.06);
+        // Zero outside of the shape
+        assert_close(ramp().integral(-5.0, 10.0), 2.5);
+        assert_close(ramp().integral(4.0, 5.0), 0.0);
+        // Swapped limits
+        assert_close(ramp().integral(3.0, 0.0), -2.5);
+    }
+
+    #[test]
+    fn gradient_in_block_time() {
+        let grad = Gradient {
+            amp: -2.0,
+            delay: 10.0,
+            shape: Arc::new(ramp()),
+        };
+        assert_close(grad.value_at(9.9), 0.0);
+        assert_close(grad.value_at(10.5), -1.0);
+        assert_close(grad.value_at(13.0), -2.0);
+        assert_close(grad.value_at(13.1), 0.0);
+        assert_close(grad.moment(0.0, 11.0), -1.0);
+        assert_close(grad.moment(11.0, 20.0), -4.0);
+    }
+
+    #[test]
+    fn adc_samples() {
+        let modulation = Shape::new(vec![0.5, 1.5], vec![0.0, 0.2], 2.0).unwrap();
+        let adc = Adc {
+            num: 2,
+            dwell: 1.0,
+            delay: 10.0,
+            freq: 0.25,
+            phase: 0.1,
+            phase_shape: Some(Arc::new(modulation)),
+            labels: Labels::default(),
+        };
+        let times: Vec<f64> = adc.sample_times().collect();
+        assert_eq!(times, [10.5, 11.5]);
+        let phases: Vec<f64> = adc.sample_phases().collect();
+        assert_eq!(phases.len(), 2);
+        for (phase, expected) in phases.iter().zip([0.1 + TAU * 0.125, 0.3 + TAU * 0.375]) {
+            assert_close(*phase, expected);
+        }
+    }
+
+    #[test]
+    fn block_starts_add_up_durations() {
+        let block = |duration| Block {
+            duration,
+            rf: None,
+            gx: None,
+            gy: None,
+            gz: None,
+            adc: None,
+            triggers: Vec::new(),
+            labels: BlockLabels::default(),
+        };
+        let seq = Sequence {
+            name: None,
+            fov: [1.0; 3],
+            blocks: vec![block(1.0), block(0.5), block(2.0)],
+        };
+        assert_eq!(seq.block_starts().collect::<Vec<_>>(), [0.0, 1.0, 1.5]);
     }
 }

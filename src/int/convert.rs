@@ -4,6 +4,7 @@ use std::sync::Arc;
 use num_complex::Complex64;
 
 use crate::error::{InterpreterError, InterpreterWarning};
+use crate::int::math::mat_vec;
 use crate::int::shift::FovShift;
 use crate::int::{Quaternion, TIME_EPS, Transform};
 use crate::seq;
@@ -377,10 +378,6 @@ fn transform_grad(
     (emit(out[0]), emit(out[1]), emit(out[2]))
 }
 
-fn mat_vec(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
-    m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
-}
-
 /// Rotation path for axes that don't share shape and delay. Each present
 /// axis is a piecewise-linear waveform `amp * shape(t - delay)` on
 /// `[delay, delay + duration]` and zero outside. The union of all
@@ -667,22 +664,9 @@ mod tests {
         }
     }
 
-    /// Evaluates an int gradient at absolute block time `t`.
-    fn eval(g: Option<&super::super::Gradient>, t: f64) -> f64 {
-        g.map_or(0.0, |g| {
-            let local = t - g.delay;
-            if local < 0.0 || local > g.shape.duration {
-                0.0
-            } else {
-                g.amp * g.shape.interpolate(local)
-            }
-        })
-    }
-
     fn rot_z(angle: f64) -> Transform {
-        let h = angle / 2.0;
         Transform {
-            rotation: Quaternion([h.cos(), 0.0, 0.0, h.sin()]),
+            rotation: Quaternion::from_axis_angle([0.0, 0.0, 1.0], angle),
             ..Default::default()
         }
     }
@@ -697,6 +681,7 @@ mod tests {
         let (ox, oy, oz) = transform_grad(Some(&gx), Some(&gy), None, transform, 1e-5, &mut shapes);
         assert!(oz.is_none());
 
+        let eval = |g: &Option<crate::int::Gradient>, t| g.as_ref().map_or(0.0, |g| g.value_at(t));
         let ix = lookup_grad(&gx, 1e-5, &mut shapes);
         let iy = lookup_grad(&gy, 1e-5, &mut shapes);
         let input = |(amp, delay, shape): &GradLookup, t: f64| {
@@ -711,14 +696,8 @@ mod tests {
             let t = i as f64 * 1e-6;
             let v = [input(&ix, t), input(&iy, t), 0.0];
             let expected = mat_vec(m, v);
-            assert!(
-                (eval(ox.as_ref(), t) - expected[0]).abs() < 1e-9,
-                "x at {t}"
-            );
-            assert!(
-                (eval(oy.as_ref(), t) - expected[1]).abs() < 1e-9,
-                "y at {t}"
-            );
+            assert!((eval(&ox, t) - expected[0]).abs() < 1e-9, "x at {t}");
+            assert!((eval(&oy, t) - expected[1]).abs() < 1e-9, "y at {t}");
         }
     }
 

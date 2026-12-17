@@ -25,6 +25,28 @@ impl Mul for Quaternion {
 }
 
 impl Quaternion {
+    /// Right-handed rotation by `angle` `[rad]` about `axis`, which does not
+    /// need to be normalized. Returns the identity if the axis is zero.
+    pub fn from_axis_angle(axis: [f64; 3], angle: f64) -> Self {
+        let [x, y, z] = axis;
+        let norm = (x * x + y * y + z * z).sqrt();
+        if norm == 0.0 {
+            return Self::default();
+        }
+        let (sin, cos) = (0.5 * angle).sin_cos();
+        let s = sin / norm;
+        Self([cos, s * x, s * y, s * z])
+    }
+
+    /// Rotates `v`, assumes a unit quaternion.
+    pub fn rotate(&self, v: [f64; 3]) -> [f64; 3] {
+        let transform = Transform {
+            rotation: *self,
+            ..Default::default()
+        };
+        mat_vec(transform.to_grad_transform(), v)
+    }
+
     pub fn norm(&self) -> f64 {
         (self.0[0].powi(2) + self.0[1].powi(2) + self.0[2].powi(2) + self.0[3].powi(2)).sqrt()
     }
@@ -103,6 +125,11 @@ impl Transform {
     }
 }
 
+/// Matrix-vector product
+pub(super) fn mat_vec(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +172,25 @@ mod tests {
         let x_axis = m.map(|row| row[0]);
         for (a, b) in x_axis.iter().zip([0.0, 0.0, 1.0]) {
             assert!((a - b).abs() < 1e-12, "{x_axis:?}");
+        }
+    }
+
+    #[test]
+    fn axis_angle() {
+        let angle = std::f64::consts::FRAC_PI_2;
+        let rot = Quaternion::from_axis_angle([0.0, 0.0, 3.0], angle);
+        assert!(rot.is_unit());
+        assert_close(matrix(rot), matrix(ROT_Z));
+        assert!(Quaternion::from_axis_angle([0.0; 3], angle).is_identity());
+    }
+
+    #[test]
+    fn rotate_vector() {
+        // 120° about the space diagonal: x -> y -> z -> x
+        let angle = std::f64::consts::TAU / 3.0;
+        let rot = Quaternion::from_axis_angle([1.0, 1.0, 1.0], angle);
+        for (a, b) in rot.rotate([1.0, 2.0, 3.0]).iter().zip([3.0, 1.0, 2.0]) {
+            assert!((a - b).abs() < 1e-12, "{a} != {b}");
         }
     }
 
