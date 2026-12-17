@@ -18,11 +18,11 @@ The crate is organized into three layers, each lifted from the previous one:
   triggers, soft delays, rotations, RF shims) are recognized, and the
   required-section / event-duration invariants are enforced.
 - `int` &mdash; the *interpreted* sequence: what the scanner would actually
-  play out. The seq&rarr;int step applies FOV scaling and rotation, folds
-  relative and offset RF/ADC freq+phase via the Larmor frequency, applies the
-  rotation extension to gradients, resolves soft delays, computes per-ADC
-  label snapshots, lifts `ONCE` / `PMC` / triggers into the block, and unifies
-  the two possible RF shim sources.
+  play out. The seq&rarr;int step applies the scale, rotation and position of
+  the FOV, folds relative and offset RF/ADC freq+phase via the Larmor
+  frequency, applies the rotation extension to gradients, resolves soft
+  delays, computes per-ADC label snapshots, lifts `ONCE` / `PMC` / triggers
+  into the block, and unifies the two possible RF shim sources.
 
 Most users only need `seq` (to inspect a file) or `int` (to know what plays on
 the scanner). `raw` is exposed mainly for the file viewer.
@@ -37,7 +37,7 @@ let seq = seq::Sequence::from_file("example.seq")?;
 
 let (int_seq, warnings) = int::Sequence::from_seq(
     &seq,
-    int::Transform::default(),  // identity FOV (scale = 1, no rotation)
+    int::Transform::default(),  // identity FOV (scale = 1, no rotation or shift)
     42_577_468.8,               // 1H Larmor frequency @ 1 T [Hz]
     HashMap::new(),             // no soft-delay overrides
 )?;

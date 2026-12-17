@@ -4,14 +4,15 @@ use std::sync::Arc;
 use num_complex::Complex64;
 
 use crate::error::{InterpreterError, InterpreterWarning};
-use crate::int::{Quaternion, Transform};
+use crate::int::shift::FovShift;
+use crate::int::{Quaternion, TIME_EPS, Transform};
 use crate::seq;
 
 /// Lowers a seq sequence into the int form, folding the relative
 /// (`rel × larmor`) and absolute components of RF/ADC frequency and phase,
 /// resolving RF shims from either the `rf_shims` extension or the pTx shim
-/// shape on the seq RF, and applying the per-axis scale of `fov` to gradient
-/// amplitudes.
+/// shape on the seq RF, applying the scale and rotation of `fov` to the
+/// gradients and its position to the frequency and phase of RF and ADC.
 pub fn convert(
     seq: &seq::Sequence,
     fov: super::Transform,
@@ -36,10 +37,11 @@ pub fn convert(
     // Memoizes seq → int shape conversions so blocks that share an
     // `Arc<seq::Shape>` end up sharing a single `Arc<int::Shape>` too.
     let mut shapes = ShapeLib::default();
+    let mut fov_shift = FovShift::new(fov.position);
     let mut blocks = Vec::with_capacity(seq.blocks.len());
 
     for block in &seq.blocks {
-        let rf = block
+        let mut rf = block
             .rf
             .as_ref()
             .map(|rf| -> Result<super::Rf, InterpreterError> {
@@ -154,9 +156,6 @@ pub fn convert(
         if label_state.no_scl {
             transform.scale = 1.0;
         }
-        if label_state.no_pos {
-            transform.position = [0.0; 3];
-        }
 
         let (gx, gy, gz) = transform_grad(
             block.gx.as_deref(),
@@ -167,16 +166,24 @@ pub fn convert(
             &mut shapes,
         );
 
+        let mut adc = block
+            .adc
+            .as_ref()
+            .map(|adc| convert_adc(adc, larmor, label_state.adc_labels, &mut shapes));
+
+        let grads = [gx.as_ref(), gy.as_ref(), gz.as_ref()];
+        if !label_state.no_pos {
+            fov_shift.apply(grads, rf.as_mut(), adc.as_mut(), seq.time_raster.rf);
+        }
+        fov_shift.advance(grads, duration);
+
         blocks.push(super::Block {
             duration,
             rf,
             gx,
             gy,
             gz,
-            adc: block
-                .adc
-                .as_ref()
-                .map(|adc| convert_adc(adc, larmor, label_state.adc_labels, &mut shapes)),
+            adc,
             triggers: block
                 .ext
                 .iter()
@@ -374,11 +381,6 @@ fn mat_vec(m: [[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
     m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
 }
 
-/// Two grid points closer than this `[s]` are merged into one. Shape times
-/// and delays are raster multiples computed in floating point, so the same
-/// instant can arrive with slightly different bits from different axes.
-const GRID_EPS: f64 = 1e-12;
-
 /// Rotation path for axes that don't share shape and delay. Each present
 /// axis is a piecewise-linear waveform `amp * shape(t - delay)` on
 /// `[delay, delay + duration]` and zero outside. The union of all
@@ -421,7 +423,7 @@ fn rotate_resampled(
         })
         .collect();
     grid.sort_by(f64::total_cmp);
-    grid.dedup_by(|b, a| *b - *a <= GRID_EPS);
+    grid.dedup_by(|b, a| *b - *a <= TIME_EPS);
 
     // Waveform of one input axis at grid time `t` (relative to `start`).
     let sample = |opt: &Option<GradLookup>, t: f64| -> f64 {
@@ -429,7 +431,7 @@ fn rotate_resampled(
             return 0.0;
         };
         let local = t - (delay - start);
-        if local < -GRID_EPS || local > shape.duration + GRID_EPS {
+        if local < -TIME_EPS || local > shape.duration + TIME_EPS {
             0.0
         } else {
             amp * shape.interpolate(local)

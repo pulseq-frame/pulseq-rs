@@ -5,8 +5,14 @@ use std::sync::Arc;
 
 mod convert;
 mod math;
+mod shift;
 
 pub use math::{Quaternion, Transform};
+
+/// Times `[s]` closer than this are treated as equal. Shape times and delays
+/// are raster multiples computed in floating point, so the same instant can
+/// arrive with slightly different bits from different events.
+const TIME_EPS: f64 = 1e-12;
 
 #[derive(Debug, Clone)]
 pub struct Sequence {
@@ -86,15 +92,19 @@ pub struct Trigger {
 pub struct Rf {
     /// `[Hz]`
     pub amp: f64,
-    /// `[rad]` - relative and offset components combined via the larmor frequency.
+    /// `[rad]` - relative and offset components combined via the larmor
+    /// frequency, plus the phase due to the FOV position.
     pub phase: f64,
     /// `[s]`
     pub delay: f64,
-    /// `[s]`
+    /// `[s]` - relative to the start of the shape, does not include `delay`
     pub center: f64,
-    /// `[Hz]` - relative and offset components combined via the larmor frequency.
+    /// `[Hz]` - relative and offset components combined via the larmor
+    /// frequency, plus the offset due to the FOV position. Its phase is zero at
+    /// the start of the shape.
     pub freq: f64,
-    /// Combined amplitude × exp(i × phase) base shape.
+    /// Combined amplitude × exp(i × phase) base shape. Contains the phase
+    /// modulation needed to shift the FOV if the gradients are not constant.
     pub shape: Arc<Shape<Complex64>>,
     /// Per-channel shim weights, one complex value per transmit channel.
     /// Sourced from either the official `rf_shims` extension on the block or
@@ -115,6 +125,23 @@ pub struct Gradient {
     pub shape: Arc<Shape<f64>>,
 }
 
+impl Gradient {
+    /// `[Hz/m]` at `time` since the start of the block, 0 outside of the shape.
+    fn value_at(&self, time: f64) -> f64 {
+        let local = time - self.delay;
+        if local < -TIME_EPS || local > self.shape.duration + TIME_EPS {
+            0.0
+        } else {
+            self.amp * self.shape.interpolate(local)
+        }
+    }
+
+    /// `[1/m]` integral from `t0` to `t1`, both since the start of the block.
+    fn moment(&self, t0: f64, t1: f64) -> f64 {
+        self.amp * self.shape.integral(t0 - self.delay, t1 - self.delay)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Adc {
     pub num: u32,
@@ -122,11 +149,16 @@ pub struct Adc {
     pub dwell: f64,
     /// `[s]`
     pub delay: f64,
-    /// `[Hz]` - relative and offset components combined via the larmor frequency.
+    /// `[Hz]` - relative and offset components combined via the larmor
+    /// frequency, plus the offset due to the FOV position. Its phase is zero at
+    /// `delay`, half a dwell time before the first sample.
     pub freq: f64,
-    /// `[rad]` - relative and offset components combined via the larmor frequency.
+    /// `[rad]` - relative and offset components combined via the larmor
+    /// frequency, plus the phase due to the FOV position.
     pub phase: f64,
-    /// Optional per-sample phase modulation, applied on top of `phase`.
+    /// Optional per-sample phase modulation `[rad]`, applied on top of `phase`
+    /// and `freq`. Contains the modulation needed to shift the FOV if the
+    /// gradients are not constant.
     pub phase_shape: Option<Arc<Shape<f64>>>,
     /// Snapshot of the label state at the time this ADC fires.
     pub labels: Labels,
@@ -217,5 +249,33 @@ where
         let t1 = self.time[idx];
         let frac = (time - t0) / (t1 - t0);
         self.amp[idx - 1] + (self.amp[idx] - self.amp[idx - 1]) * frac
+    }
+
+    /// Exact integral of the linearly interpolated shape from `t0` to `t1`.
+    /// The shape is zero outside of `0..duration`.
+    #[allow(clippy::indexing_slicing)]
+    fn integral(&self, t0: f64, t1: f64) -> T
+    where
+        T: std::iter::Sum,
+    {
+        if t1 < t0 {
+            return self.integral(t1, t0) * -1.0;
+        }
+        let t0 = t0.max(0.0).min(self.duration);
+        let t1 = t1.max(0.0).min(self.duration);
+        // All samples in t0..=t1
+        let start = self.time.partition_point(|&t| t < t0);
+        let end = self.time.partition_point(|&t| t <= t1);
+
+        let mut last = (t0, self.interpolate(t0));
+        (start..end)
+            .map(|i| (self.time[i], self.amp[i]))
+            .chain([(t1, self.interpolate(t1))])
+            .map(|(time, amp)| {
+                let area = (last.1 + amp) * (0.5 * (time - last.0));
+                last = (time, amp);
+                area
+            })
+            .sum()
     }
 }

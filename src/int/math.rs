@@ -41,9 +41,13 @@ impl Quaternion {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Transform {
+    /// Size of the FOV relative to the one of the sequence
     pub scale: f64,
+    /// Rotation of the FOV around the isocenter
     pub rotation: Quaternion,
-    /// Position will be ignored by the interpreter until I know how to apply it
+    /// Center of the FOV `[m]` in scanner coordinates, not affected by `scale`
+    /// and `rotation`. Applied to the frequency and phase of RF pulses and
+    /// ADCs, the gradients don't change.
     pub position: [f64; 3],
 }
 

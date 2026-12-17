@@ -12,7 +12,8 @@ pub mod seq;
 
 /// The `int`erpreted sequence transforms the parsed data into what the scanner
 /// would actually execute. Therefore it does the following:
-/// 1. apply FOV scaling (respecting no_rot / no_scale labels)
+/// 1. apply FOV scaling, rotation and position (respecting the NOSCL, NOROT
+///    and NOPOS labels)
 /// 2. compute labels for each ADC
 /// 3. compute soft delays (takes arbitrary input vars!)
 /// 4. unify rel. and offset freq / phase using larmor frequency
