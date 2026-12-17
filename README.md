@@ -124,6 +124,15 @@ release.
 
 ## Changelog
 
+### 0.5.0
+
+- **Breaking:** fix the direction of rotations. The FOV rotation and the `rotations` extension rotated the gradients in the opposite direction
+- **Breaking:** the position of the FOV is no longer ignored. It is applied to the frequency and phase of RF pulses and ADCs, as a phase modulation if the gradients are not constant. Respects the `NOPOS` label
+- The module `error` is public, so `InterpreterWarning`, `InterpreterError` and all other error types can be matched on
+- `RfUse` implements `PartialEq` and `Eq`, all `int` types implement `Debug` and `Clone`
+- Added helpers to `int`: `Sequence::block_starts`, `Gradient::value_at`, `Gradient::moment`, `Shape::integral`, `Adc::sample_times`, `Adc::sample_phases`, `Quaternion::from_axis_angle` and `Quaternion::rotate`
+- `Shape::interpolate` uses a binary search and is faster for long shapes
+
 ### 0.4.0
 
 - **Breaking:** the crate is renamed from `pulseq-rs` to `pulseq` (import path `pulseq::` instead of `pulseq_rs::`). The CLI binary is still called `pulseq-rs`
